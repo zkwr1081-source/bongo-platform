@@ -7,6 +7,33 @@ running.
 
 ## 1. Configure credentials
 
+Choose one provider using `NEXORA_PROVIDER`:
+
+### Hugging Face Inference Providers
+
+```bash
+export NEXORA_PROVIDER="huggingface"
+export NEXORA_BASE_URL="https://router.huggingface.co/v1"
+export HF_TOKEN="YOUR_HUGGING_FACE_ACCESS_TOKEN"
+export NEXORA_MODEL="MODEL_ID_AVAILABLE_IN_HUGGING_FACE_INFERENCE_PROVIDERS"
+```
+
+Hugging Face routes each request automatically among providers serving the
+selected model. The model ID must be an actual chat model available to the
+token; `auto` is provider routing, not a literal model ID.
+
+### Groq
+
+```bash
+export NEXORA_PROVIDER="groq"
+export GROQ_API_KEY="YOUR_GROQ_API_KEY"
+export NEXORA_MODEL="YOUR_ENABLED_GROQ_MODEL_ID"
+```
+
+For a custom OpenAI-compatible endpoint, keep `NEXORA_PROVIDER=custom` and
+set `NEXORA_BASE_URL` and `NEXORA_API_KEY` explicitly.
+
+
 Set these in your shell or a local, untracked `.env` file. Never commit API keys.
 
 - `NEXORA_BASE_URL`: provider API base, for example `https://api.openai.com/v1`
