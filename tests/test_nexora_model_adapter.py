@@ -19,6 +19,42 @@ class ModelAdapterConfigTests(unittest.TestCase):
         with patch.dict(os.environ, values, clear=True):
             self.assertEqual(_settings()[1], "")
 
+    def test_huggingface_provider_uses_router_and_hf_token(self):
+        values = {
+            "NEXORA_PROVIDER": "huggingface",
+            "HF_TOKEN": "hf-secret",
+            "NEXORA_MODEL": "org/model",
+        }
+        with patch.dict(os.environ, values, clear=True):
+            self.assertEqual(
+                _settings(),
+                ("https://router.huggingface.co/v1", "hf-secret", "org/model"),
+            )
+
+    def test_groq_provider_uses_groq_key(self):
+        values = {
+            "NEXORA_PROVIDER": "groq",
+            "GROQ_API_KEY": "gsk-secret",
+            "NEXORA_MODEL": "model-id",
+        }
+        with patch.dict(os.environ, values, clear=True):
+            self.assertEqual(
+                _settings(),
+                ("https://api.groq.com/openai/v1", "gsk-secret", "model-id"),
+            )
+
+    def test_huggingface_provider_requires_token(self):
+        values = {"NEXORA_PROVIDER": "huggingface", "NEXORA_MODEL": "org/model"}
+        with patch.dict(os.environ, values, clear=True):
+            with self.assertRaises(ModelConfigurationError):
+                _settings()
+
+    def test_unknown_provider_is_rejected(self):
+        values = {"NEXORA_PROVIDER": "unknown", "NEXORA_MODEL": "model"}
+        with patch.dict(os.environ, values, clear=True):
+            with self.assertRaises(ModelConfigurationError):
+                _settings()
+
     def test_remote_requires_key_and_https(self):
         with patch.dict(os.environ, {"NEXORA_BASE_URL":"https://api.example.com/v1","NEXORA_MODEL":"m"}, clear=True):
             with self.assertRaises(ModelConfigurationError):

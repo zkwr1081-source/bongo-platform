@@ -25,12 +25,29 @@ class ModelRequestError(RuntimeError):
 
 
 def _settings() -> tuple[str, str, str]:
-    base_url = os.getenv("NEXORA_BASE_URL", "").strip().rstrip("/")
-    api_key = os.getenv("NEXORA_API_KEY", "").strip()
+    provider = os.getenv("NEXORA_PROVIDER", "custom").strip().lower()
+    provider_defaults = {
+        "custom": ("", ""),
+        "groq": ("https://api.groq.com/openai/v1", os.getenv("GROQ_API_KEY", "").strip()),
+        "huggingface": (
+            "https://router.huggingface.co/v1",
+            os.getenv("HF_TOKEN", "").strip(),
+        ),
+    }
+    if provider not in provider_defaults:
+        raise ModelConfigurationError(
+            "NEXORA_PROVIDER must be custom, groq, or huggingface"
+        )
+
+    default_url, provider_key = provider_defaults[provider]
+    base_url = os.getenv("NEXORA_BASE_URL", default_url).strip().rstrip("/")
+    api_key = os.getenv("NEXORA_API_KEY", "").strip() or provider_key
     model = os.getenv("NEXORA_MODEL", "").strip()
     missing = [name for name, value in (
         ("NEXORA_BASE_URL", base_url), ("NEXORA_MODEL", model)
     ) if not value]
+    if provider != "custom" and not api_key:
+        missing.append("HF_TOKEN" if provider == "huggingface" else "GROQ_API_KEY")
     if missing:
         raise ModelConfigurationError("Missing environment variables: " + ", ".join(missing))
 
