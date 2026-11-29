@@ -47,6 +47,7 @@ def initialize_sales_db(db_path: str | Path) -> None:
                 quote_currency TEXT,
                 quote_note TEXT NOT NULL DEFAULT '',
                 delivery_file_id TEXT,
+                work_started_at TEXT,
                 source_update_id TEXT,
                 created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
                 updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
@@ -56,6 +57,8 @@ def initialize_sales_db(db_path: str | Path) -> None:
         columns = {row[1] for row in connection.execute("PRAGMA table_info(sales_orders)")}
         if "source_update_id" not in columns:
             connection.execute("ALTER TABLE sales_orders ADD COLUMN source_update_id TEXT")
+        if "work_started_at" not in columns:
+            connection.execute("ALTER TABLE sales_orders ADD COLUMN work_started_at TEXT")
         connection.execute(
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_sales_update_id "
             "ON sales_orders(source_update_id) WHERE source_update_id IS NOT NULL"
@@ -273,6 +276,34 @@ def mark_sales_paid(
     return _transition(db_path, order_id, {"payment_pending"}, "paid")
 
 
+def mark_sales_started(db_path: str | Path, order_id: str) -> dict[str, Any]:
+    initialize_sales_db(db_path)
+    normalized_id = order_id.strip().upper()
+    with _connect(db_path) as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        row = connection.execute(
+            "SELECT status, work_started_at FROM sales_orders WHERE order_id = ?",
+            (normalized_id,),
+        ).fetchone()
+        if row is None:
+            raise ValueError("order_not_found")
+        if row["status"] != "paid" or row["work_started_at"] is not None:
+            raise ValueError("invalid_order_transition")
+        connection.execute(
+            """
+            UPDATE sales_orders
+            SET work_started_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'),
+                updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+            WHERE order_id = ?
+            """,
+            (normalized_id,),
+        )
+        updated = connection.execute(
+            "SELECT * FROM sales_orders WHERE order_id = ?", (normalized_id,)
+        ).fetchone()
+    return _as_dict(updated) or {}
+
+
 def mark_sales_delivered(
     db_path: str | Path,
     order_id: str,
@@ -282,6 +313,11 @@ def mark_sales_delivered(
     file_id = delivery_file_id.strip()
     if not file_id:
         raise ValueError("delivery_file_id_required")
+    order = get_sales_order(db_path, order_id)
+    if order is None:
+        raise ValueError("order_not_found")
+    if order["status"] != "paid" or not order.get("work_started_at"):
+        raise ValueError("work_not_started")
     return _transition(
         db_path,
         order_id,

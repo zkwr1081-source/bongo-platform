@@ -10,6 +10,7 @@ from bongo.monetization.store import (
     list_sales_orders,
     mark_sales_delivered,
     mark_sales_paid,
+    mark_sales_started,
     set_sales_quote,
 )
 
@@ -47,6 +48,11 @@ def test_complete_manual_payment_and_delivery_flow(tmp_path):
         mark_sales_paid(path, order["order_id"], payment_verified=False)
     paid = mark_sales_paid(path, order["order_id"], payment_verified=True)
     assert paid["status"] == "paid"
+    started = mark_sales_started(path, order["order_id"])
+    assert started["status"] == "paid"
+    assert started["work_started_at"]
+    with pytest.raises(ValueError, match="invalid_order_transition"):
+        mark_sales_started(path, order["order_id"])
     delivered = mark_sales_delivered(path, order["order_id"], delivery_file_id="telegram-file-id")
     assert delivered["status"] == "delivered"
     assert delivered["delivery_file_id"] == "telegram-file-id"
@@ -127,8 +133,10 @@ def test_invalid_transitions_are_rejected(tmp_path):
     order = create_order(tmp_path)
     with pytest.raises(ValueError, match="invalid_order_transition"):
         mark_sales_paid(path, order["order_id"], payment_verified=True)
-    with pytest.raises(ValueError, match="invalid_order_transition"):
+    with pytest.raises(ValueError, match="work_not_started"):
         mark_sales_delivered(path, order["order_id"], delivery_file_id="x")
+    with pytest.raises(ValueError, match="invalid_order_transition"):
+        mark_sales_started(path, order["order_id"])
 
 
 def test_cancelled_order_cannot_be_quoted(tmp_path):

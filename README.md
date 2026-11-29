@@ -82,7 +82,8 @@ python -m unittest discover -s tests -p 'test_nexora*.py'
 - `/sales_quote ORDER_ID AMOUNT CURRENCY NOTE` لإرسال عرض سعر.
 - `/accept_quote ORDER_ID` لقبول العرض.
 - `/sales_paid ORDER_ID` لتسجيل الدفع بعد التحقق الفعلي من وصوله خارج البوت.
-- أرسل ملفاً مع التعليق `/sales_deliver ORDER_ID` لتسليمه بعد تسجيل الدفع.
+- `/sales_start ORDER_ID` لنقل الطلب المدفوع إلى حالة قيد التنفيذ.
+- أرسل ملفاً مع التعليق `/sales_deliver ORDER_ID` لتسليمه بعد بدء التنفيذ.
 
 ### إعداد البوت
 

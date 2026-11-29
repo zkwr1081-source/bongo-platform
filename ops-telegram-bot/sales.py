@@ -23,6 +23,7 @@ from bongo.monetization.store import (
     list_sales_orders,
     mark_sales_delivered,
     mark_sales_paid,
+    mark_sales_started,
     set_sales_quote,
 )
 
@@ -39,7 +40,7 @@ STATUS_AR = {
     "new": "طلب جديد",
     "quoted": "بانتظار قبول عرض السعر",
     "payment_pending": "بانتظار التحقق من الدفع",
-    "paid": "مدفوع — بانتظار التسليم",
+    "paid": "مدفوع — بانتظار بدء التنفيذ",
     "delivered": "تم التسليم",
     "cancelled": "ملغي",
 }
@@ -114,7 +115,7 @@ def _format_order(order: dict[str, Any]) -> str:
     return (
         f"رقم الطلب: {order['order_id']}\n"
         f"الخدمة: {order['service_name']}\n"
-        f"الحالة: {STATUS_AR.get(order['status'], order['status'])}"
+        f"الحالة: {('قيد التنفيذ' if order.get('work_started_at') and order['status'] == 'paid' else STATUS_AR.get(order['status'], order['status']))}"
         f"{quote}\n"
         f"التفاصيل: {order['description'][:700]}"
     )
@@ -129,7 +130,8 @@ async def _notify_admins(session, admins: set[int], order: dict[str, Any]):
         f"(@{order['customer_username'] or 'بدون اسم مستخدم'})\n"
         f"Telegram user ID: {order['customer_user_id']}\n"
         f"التفاصيل: {order['description']}\n\n"
-        f"لتسعير الطلب: /sales_quote {order['order_id']} AMOUNT CURRENCY NOTE"
+        f"لتسعير الطلب: /sales_quote {order['order_id']} AMOUNT CURRENCY NOTE\n"
+        f"بعد التحقق من الدفع: /sales_paid {order['order_id']} ثم /sales_start {order['order_id']}"
     )
     for admin_id in sorted(admins):
         try:
@@ -151,7 +153,7 @@ async def _handle_admin_command(session, message, user_id: int, chat_id: int, ad
     parts = text.split(maxsplit=4)
     command = parts[0].split("@", 1)[0].lower() if parts else ""
 
-    if command not in {"/sales_orders", "/sales_quote", "/sales_paid", "/sales_cancel", "/sales_deliver"}:
+    if command not in {"/sales_orders", "/sales_quote", "/sales_paid", "/sales_start", "/sales_cancel", "/sales_deliver"}:
         return False
     if user_id not in admins:
         await _send(session, chat_id, "هذا الإجراء مخصص لإدارة الطلبات.")
@@ -191,6 +193,15 @@ async def _handle_admin_command(session, message, user_id: int, chat_id: int, ad
             await _send(session, chat_id, "تم تسجيل الدفع بعد إجراء التأكيد الإداري.")
             return True
 
+        if command == "/sales_start":
+            if len(parts) != 2:
+                await _send(session, chat_id, "الصيغة: /sales_start رقم_الطلب")
+                return True
+            order = mark_sales_started(DB_PATH, parts[1])
+            await _send(session, order["customer_chat_id"], f"بدأ تنفيذ الخدمة للطلب {order['order_id']}.")
+            await _send(session, chat_id, "تم نقل الطلب إلى حالة قيد التنفيذ.")
+            return True
+
         if command == "/sales_cancel":
             if len(parts) != 2:
                 await _send(session, chat_id, "الصيغة: /sales_cancel رقم_الطلب")
@@ -207,8 +218,8 @@ async def _handle_admin_command(session, message, user_id: int, chat_id: int, ad
                 return True
             from bongo.monetization.store import get_sales_order
             order = get_sales_order(DB_PATH, parts[1])
-            if not order or order["status"] != "paid":
-                await _send(session, chat_id, "لا يمكن التسليم: الطلب غير موجود أو لم يتم تأكيد دفعه.")
+            if not order or order["status"] != "paid" or not order.get("work_started_at"):
+                await _send(session, chat_id, "لا يمكن التسليم: يجب تأكيد الدفع ثم بدء التنفيذ بالأمر /sales_start.")
                 return True
             await _send_document(
                 session,
