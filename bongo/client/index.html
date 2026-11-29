@@ -149,9 +149,10 @@ pre{
     </p>
 
     <input
-        id="name"
-        placeholder="اسمك"
-        autocomplete="name">
+        id="apiToken"
+        type="password"
+        placeholder="رمز الوصول API"
+        autocomplete="current-password">
 
     <button
         class="primary"
@@ -215,19 +216,24 @@ pre{
 const API = "http://127.0.0.1:8092";
 
 function saveToken(token){
-    localStorage.setItem("bongo_token", token);
+    sessionStorage.setItem("bongo_token", token);
 }
 
 function getToken(){
-    return localStorage.getItem("bongo_token");
+    return sessionStorage.getItem("bongo_token");
 }
 
 function clearToken(){
-    localStorage.removeItem("bongo_token");
+    sessionStorage.removeItem("bongo_token");
 }
 
 async function request(path, options={}){
-    const response = await fetch(API + path, options);
+    const headers = new Headers(options.headers || {});
+    const token = getToken();
+    if(token && path !== "/auth/login"){
+        headers.set("Authorization", "Bearer " + token);
+    }
+    const response = await fetch(API + path, {...options, headers});
     const data = await response.json();
 
     if(!response.ok){
@@ -240,12 +246,10 @@ async function request(path, options={}){
 }
 
 async function login(){
-    const name =
-        document.getElementById("name").value.trim();
+    const apiToken = document.getElementById("apiToken").value.trim();
 
-    if(!name){
-        document.getElementById("loginError")
-            .textContent = "اكتب اسمك أولًا.";
+    if(!apiToken){
+        document.getElementById("loginError").textContent = "أدخل رمز الوصول.";
         return;
     }
 
@@ -254,20 +258,16 @@ async function login(){
             "/auth/login",
             {
                 method:"POST",
-                headers:{
-                    "Content-Type":"application/json"
-                },
-                body:JSON.stringify({name})
+                headers:{"Content-Type":"application/json"},
+                body:JSON.stringify({api_token:apiToken})
             }
         );
-
         saveToken(data.token);
+        document.getElementById("apiToken").value = "";
         showApp(data.user.name);
-
     }catch(e){
-        document.getElementById("loginError")
-            .textContent =
-            "تعذر إنشاء الجلسة.";
+        document.getElementById("loginError").textContent =
+            "تعذر تسجيل الدخول. تحقق من رمز الوصول وإعداد BONGO_API_TOKEN.";
     }
 }
 
@@ -297,10 +297,8 @@ async function checkSession(){
             "/auth/me",
             {
                 method:"POST",
-                headers:{
-                    "Content-Type":"application/json"
-                },
-                body:JSON.stringify({token})
+                headers:{"Content-Type":"application/json"},
+                body:"{}"
             }
         );
 
@@ -321,10 +319,8 @@ async function logout(){
             "/auth/logout",
             {
                 method:"POST",
-                headers:{
-                    "Content-Type":"application/json"
-                },
-                body:JSON.stringify({token})
+                headers:{"Content-Type":"application/json"},
+                body:"{}"
             }
         );
     }catch(e){}
@@ -423,29 +419,32 @@ async function discover(){
 }
 
 async function executeService(name){
-    document.getElementById("result")
-        .textContent =
-        "جارِ تشغيل " + name + "...";
-
+    const raw = prompt("أدخل مدخلات الأداة بصيغة JSON:", "{}");
+    if(raw === null) return;
+    let payload;
     try{
-        const data =
-            await request(
-                "/service/" +
-                encodeURIComponent(name)
-            );
-
-        document.getElementById("result")
-            .textContent =
-            JSON.stringify(
-                data,
-                null,
-                2
-            );
-
+        payload = JSON.parse(raw);
+        if(!payload || typeof payload !== "object" || Array.isArray(payload)){
+            throw new Error("يجب إدخال كائن JSON.");
+        }
     }catch(e){
-        document.getElementById("result")
-            .textContent =
-            "فشل التنفيذ: " + e.message;
+        document.getElementById("result").textContent = "مدخل JSON غير صالح: " + e.message;
+        return;
+    }
+
+    document.getElementById("result").textContent = "جارِ تشغيل " + name + "...";
+    try{
+        const data = await request(
+            "/service/" + encodeURIComponent(name),
+            {
+                method:"POST",
+                headers:{"Content-Type":"application/json"},
+                body:JSON.stringify(payload)
+            }
+        );
+        document.getElementById("result").textContent = JSON.stringify(data.result, null, 2);
+    }catch(e){
+        document.getElementById("result").textContent = "فشل التنفيذ: " + e.message;
     }
 }
 

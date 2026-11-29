@@ -1,8 +1,7 @@
-"""Private Telegram engineering newsletter for GitHub portfolio updates.
+"""Telegram bot for platform services, customer orders, and private GitHub reports.
 
-Requires TELEGRAM_BOT_TOKEN and ALLOWED_TELEGRAM_USER_IDS.
-Optional: GITHUB_TOKEN, GITHUB_REPOS, OPENAI_API_KEY, OPENAI_MODEL,
-NEWSLETTER_INTERVAL_SECONDS (default 3600).
+Requires TELEGRAM_BOT_TOKEN and ALLOWED_TELEGRAM_USER_IDS for administration.
+Public customers can use the service flow; optional GitHub reports remain admin-only.
 """
 from __future__ import annotations
 
@@ -18,7 +17,7 @@ import aiohttp
 from sales import handle_sales_update
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
-log = logging.getLogger("portfolio-newsletter")
+log = logging.getLogger("platform-telegram-bot")
 
 TG_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 ALLOWED_USERS = {

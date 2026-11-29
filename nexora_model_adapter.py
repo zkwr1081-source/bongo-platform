@@ -25,7 +25,7 @@ class ModelRequestError(RuntimeError):
 
 
 def _settings() -> tuple[str, str, str]:
-    provider = os.getenv("NEXORA_PROVIDER", "custom").strip().lower()
+    provider = os.getenv("NEXORA_PROVIDER", "custom").strip().lower() or "custom"
     provider_defaults = {
         "custom": ("", ""),
         "groq": ("https://api.groq.com/openai/v1", os.getenv("GROQ_API_KEY", "").strip()),
@@ -109,6 +109,48 @@ def _request_completion(agent: AgentSpec, goal: str) -> str:
     if not isinstance(result, str) or not result.strip():
         raise ModelRequestError("Provider returned an empty assistant message")
     return result.strip()
+
+
+def _request_chat_completion(messages: list[dict[str, str]]) -> str:
+    base_url, api_key, model = _settings()
+    payload = {
+        "model": model,
+        "messages": messages,
+        "temperature": 0.25,
+        "max_tokens": 700,
+    }
+    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    request = urllib.request.Request(
+        base_url + "/chat/completions",
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers=headers,
+        method="POST",
+    )
+    try:
+        timeout = float(os.getenv("NEXORA_MODEL_TIMEOUT", "45"))
+        if not 1 <= timeout <= 120:
+            raise ModelConfigurationError("NEXORA_MODEL_TIMEOUT must be between 1 and 120")
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            body = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raise ModelRequestError(f"Provider HTTP {exc.code}") from None
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+        raise ModelRequestError(f"Provider request failed: {type(exc).__name__}") from None
+    try:
+        result = body["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError):
+        raise ModelRequestError("Provider response missing assistant content") from None
+    if not isinstance(result, str) or not result.strip():
+        raise ModelRequestError("Provider returned an empty assistant message")
+    return result.strip()[:3500]
+
+
+async def customer_chat(messages: list[dict[str, str]]) -> str:
+    if not messages or messages[0].get("role") != "system":
+        raise ValueError("customer_chat_requires_system_message")
+    return await asyncio.to_thread(_request_chat_completion, messages)
 
 
 async def model_handler(agent: AgentSpec, goal: str) -> str:

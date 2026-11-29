@@ -1,0 +1,12 @@
+.git
+.github
+**/__pycache__/
+**/*.py[cod]
+.pytest_cache/
+**/.pytest_cache/
+.env
+.env.*
+**/*.sqlite3
+**/data/
+tests/
+bongo/tests/

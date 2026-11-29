@@ -1,14 +1,15 @@
 from bongo import create_runtime
 
-runtime = create_runtime(1000)
+runtime = create_runtime()
+services = runtime.registry.list()
 
 print("==========================================")
-print(" بونجو — ممر الحلول المتكامل")
+print("BONGO — PLATFORM STATUS")
 print("==========================================")
 print("STATUS:", runtime.status()["status"])
-print("TOTAL SERVICES:", runtime.registry.count())
+print("IMPLEMENTED SERVICES:", runtime.registry.count())
 print("CATEGORIES:", len(runtime.registry.categories()))
-print("FIRST:", runtime.registry.list()[3].name)
-print("LAST:", runtime.registry.list()[-1].name)
-print("TEST SERVICE:", runtime.router.dispatch("ai.service_0001", source="status"))
+print("FIRST:", services[0].name)
+print("LAST:", services[-1].name)
+print("TEST SERVICE:", runtime.router.dispatch("text.word_count", text="status check"))
 print("==========================================")

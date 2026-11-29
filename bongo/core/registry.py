@@ -1,5 +1,6 @@
 from dataclasses import dataclass, field
-from typing import Callable, Dict, Any
+from typing import Any, Callable
+
 
 @dataclass
 class Service:
@@ -7,13 +8,20 @@ class Service:
     category: str
     handler: Callable[..., Any]
     description: str = ""
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    metadata: dict[str, Any] = field(default_factory=dict)
+    input_schema: dict[str, Any] = field(default_factory=dict)
+    output_schema: dict[str, Any] = field(default_factory=dict)
+
 
 class ServiceRegistry:
     def __init__(self):
-        self._services: Dict[str, Service] = {}
+        self._services: dict[str, Service] = {}
 
     def register(self, service: Service):
+        if not service.name or "." not in service.name:
+            raise ValueError("service_name_must_be_namespaced")
+        if not callable(service.handler):
+            raise ValueError("service_handler_must_be_callable")
         if service.name in self._services:
             raise ValueError(f"Service already registered: {service.name}")
         self._services[service.name] = service
@@ -29,4 +37,4 @@ class ServiceRegistry:
         return len(self._services)
 
     def categories(self):
-        return sorted(set(s.category for s in self._services.values()))
+        return sorted({service.category for service in self._services.values()})
