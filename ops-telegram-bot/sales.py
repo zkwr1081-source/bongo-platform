@@ -129,7 +129,7 @@ async def _notify_admins(session, admins: set[int], order: dict[str, Any]):
         f"(@{order['customer_username'] or 'بدون اسم مستخدم'})\n"
         f"Telegram user ID: {order['customer_user_id']}\n"
         f"التفاصيل: {order['description']}\n\n"
-        f"لتسعير الطلب: /sales_quote {order['order_id']} 15 USD ملاحظة"
+        f"لتسعير الطلب: /sales_quote {order['order_id']} AMOUNT CURRENCY NOTE"
     )
     for admin_id in sorted(admins):
         try:
@@ -241,6 +241,10 @@ async def handle_sales_update(session, update: dict[str, Any], allowed_users, se
         action = callback.get("data", "")
         if not isinstance(user_id, int) or not isinstance(chat_id, int) or not action.startswith("sales|"):
             return False
+        chat_type = callback.get("message", {}).get("chat", {}).get("type")
+        if chat_type not in (None, "private"):
+            await _answer_callback(session, callback["id"], "افتح محادثة خاصة مع البوت لحماية بيانات الطلب")
+            return True
         await _answer_callback(session, callback["id"])
         if action == "sales|catalog":
             await _show_catalog(session, chat_id)
@@ -272,8 +276,15 @@ async def handle_sales_update(session, update: dict[str, Any], allowed_users, se
 
     text = (message.get("text") or message.get("caption") or "").strip()
     command = text.split(maxsplit=1)[0].split("@", 1)[0].lower() if text else ""
+    chat_type = message.get("chat", {}).get("type")
+    if chat_type not in (None, "private") and (
+        command in {"/start", "/help", "/menu", "/services", "/catalog", "/myorders", "/accept_quote"}
+        or (user_id, chat_id) in PENDING_SERVICE
+    ):
+        await _send(session, chat_id, "لخصوصية الطلبات، افتح محادثة خاصة مع البوت ثم استخدم /services.")
+        return True
 
-    if command == "/start" and user_id not in admins:
+    if command in {"/start", "/help", "/menu"} and user_id not in admins:
         await _show_catalog(session, chat_id)
         return True
     if command in {"/services", "/catalog"}:
