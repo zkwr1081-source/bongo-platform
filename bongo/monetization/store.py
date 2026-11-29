@@ -231,8 +231,15 @@ def set_sales_quote(
     except (InvalidOperation, TypeError, ValueError) as exc:
         raise ValueError("invalid_quote_amount") from exc
     code = str(currency).strip().upper()
-    if not value.is_finite() or value <= 0 or len(str(value)) > 20:
-        raise ValueError("quote_amount_must_be_positive")
+    formatted_amount = format(value, "f")
+    if (
+        not value.is_finite()
+        or value <= 0
+        or value.adjusted() > 15
+        or value.as_tuple().exponent < -4
+        or len(formatted_amount) > 24
+    ):
+        raise ValueError("quote_amount_must_be_positive_and_bounded")
     if not _CURRENCY_RE.fullmatch(code):
         raise ValueError("invalid_currency_code")
     return _transition(
@@ -241,7 +248,7 @@ def set_sales_quote(
         {"new"},
         "quoted",
         {
-            "quote_amount": format(value, "f"),
+            "quote_amount": formatted_amount,
             "quote_currency": code,
             "quote_note": note.strip()[:500],
         },

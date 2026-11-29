@@ -76,6 +76,37 @@ def test_replayed_telegram_update_does_not_create_duplicate_order(tmp_path):
     assert len(list_sales_orders(path, customer_user_id=1001)) == 1
 
 
+def test_idempotency_key_cannot_be_reused_by_another_customer(tmp_path):
+    path = tmp_path / "sales.sqlite3"
+    create_sales_order(
+        path,
+        service_id="documents",
+        customer_user_id=1001,
+        customer_chat_id=1001,
+        customer_name="Customer",
+        description="تحويل ملف",
+        idempotency_key="telegram-update-9002",
+    )
+    with pytest.raises(ValueError, match="idempotency_key_conflict"):
+        create_sales_order(
+            path,
+            service_id="documents",
+            customer_user_id=2002,
+            customer_chat_id=2002,
+            customer_name="Other",
+            description="طلب مختلف",
+            idempotency_key="telegram-update-9002",
+        )
+
+
+def test_quote_amount_must_be_finite_and_bounded(tmp_path):
+    path = tmp_path / "sales.sqlite3"
+    for amount in ("0", "-1", "NaN", "Infinity", "1e100", "1e-10"):
+        order = create_order(tmp_path)
+        with pytest.raises(ValueError, match="quote_amount_must_be_positive_and_bounded"):
+            set_sales_quote(path, order["order_id"], amount, "USD")
+
+
 def test_customer_cannot_accept_another_customers_quote(tmp_path):
     path = tmp_path / "sales.sqlite3"
     order = create_order(tmp_path)

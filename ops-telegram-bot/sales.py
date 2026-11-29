@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import logging
 import os
-import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -36,8 +35,6 @@ ADMIN_IDS = {
     if value.strip().isdigit()
 }
 PENDING_SERVICE: dict[tuple[int, int], str] = {}
-ORDER_ID_RE = re.compile(r"^[A-F0-9]{12}$")
-
 STATUS_AR = {
     "new": "طلب جديد",
     "quoted": "بانتظار قبول عرض السعر",
@@ -137,8 +134,8 @@ async def _notify_admins(session, admins: set[int], order: dict[str, Any]):
     for admin_id in sorted(admins):
         try:
             await _send(session, admin_id, notice)
-        except Exception:
-            log.exception("Could not notify sales admin")
+        except Exception as exc:
+            log.error("Could not notify sales admin: %s", type(exc).__name__)
 
 
 async def _show_customer_orders(session, user_id: int, chat_id: int):
@@ -225,8 +222,8 @@ async def _handle_admin_command(session, message, user_id: int, chat_id: int, ad
     except ValueError as exc:
         await _send(session, chat_id, f"تعذر تنفيذ الإجراء: {exc}")
         return True
-    except Exception:
-        log.exception("Sales admin action failed")
+    except Exception as exc:
+        log.error("Sales admin action failed: %s", type(exc).__name__)
         await _send(session, chat_id, "تعذر تنفيذ الإجراء بسبب خطأ داخلي. راجع سجل البوت.")
         return True
     return False
