@@ -1,39 +1,55 @@
-# Private Telegram GitHub Newsletter Bot
+# Telegram Platform Bot
 
-Arabic-first private bot for hourly portfolio progress digests and on-demand reports.
+بوت عربي لإتاحة خدمات المنصة الفعلية، وتنفيذ أدواتها المحددة، واستقبال طلبات العملاء، وإدارة مراحل العمل.
 
-## What it does
+## الوظائف المتاحة
 
-- Polls GitHub for commits in the last 24 hours, open pull requests, and recently updated open issues across configured repositories.
-- Sends a private newsletter to allowlisted Telegram user IDs approximately once per hour while the process is running.
-- Provides `/now`, `/projects`, and `/ideas` commands.
-- Optionally uses the OpenAI Responses API to turn repository facts into an Arabic engineering summary. Without an OpenAI key, it sends a factual template.
-- Rejects Telegram users not listed in `ALLOWED_TELEGRAM_USER_IDS`.
+- `/start` و`/menu`: القائمة الرئيسية.
+- `/services`: عرض الخدمات المرتبطة بوظائف منفذة.
+- `/tools`: عرض أدوات التنفيذ المباشر.
+- `/run SERVICE_ID JSON`: تنفيذ أداة عامة مع مدخل JSON، مثال:
+  `/run text.word_count {"text":"مرحبا بالعالم"}`
+- `/platform`: حالة محرك الخدمات وعدد المهام المفتوحة.
+- `/myorders`: طلبات العميل الحالي.
+- `/language`: تبديل العربية والإنجليزية.
+- `/sales_orders`: عرض الطلبات للإدارة، الأحدث أولاً.
+- `/sales_agents`: عرض مهام سير العمل المفتوحة.
+- `/sales_task ORDER_ID STAGE STATUS`: تحديث حالة مهمة مسجلة.
+- `/sales_quote ORDER_ID AMOUNT CURRENCY NOTE`: إرسال عرض سعر.
+- `/sales_paid ORDER_ID`: تسجيل الدفع بعد التحقق الخارجي الفعلي فقط.
+- `/sales_start ORDER_ID`: بدء التنفيذ بعد تأكيد الدفع.
+- `/sales_deliver ORDER_ID`: تسليم مستند بعد بدء التنفيذ.
 
-## Configure safely
+أدوار سير العمل هي إسناد ومتابعة مهام تحت إشراف الإدارة؛ ليست 200 عملية مستقلة تعمل تلقائياً. لا يتم تحليل مرفقات العملاء آلياً في هذا الإصدار؛ تُحال للإدارة للمراجعة.
 
-1. Create a bot with Telegram's official `@BotFather` and copy its token directly into your hosting provider's secret manager. Never commit the token.
-2. Obtain your numeric Telegram user ID from a trusted Telegram ID utility or your own trusted bot tooling, then set `ALLOWED_TELEGRAM_USER_IDS`. Do not publish it unnecessarily.
-3. Configure `GITHUB_TOKEN` as a fine-grained token with read-only access to the selected repositories (Contents/Metadata/Pull requests/Issues as required). Public repository reads may work without it, but rate limits are lower.
-4. Optionally set `OPENAI_API_KEY` in the host's secret manager. This is an API integration, not a direct connection to the ChatGPT conversation. API usage may incur charges.
-5. Deploy this folder as a continuously running container on a host that supports persistent processes. Set the environment variables from `.env.example`; do not upload a real `.env` file.
+## التشغيل بالحاوية
 
-## Local run
+يجب أن يكون سياق البناء هو جذر المستودع لأن الحاوية تحتاج حزمة الخدمات المشتركة:
 
 ```sh
-python -m venv .venv
-. .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
-# Fill values locally; do not commit .env
-set -a; . ./.env; set +a
-python bot.py
+docker build -f ops-telegram-bot/Dockerfile -t platform-telegram-bot .
+docker run -d --name platform-telegram-bot \
+  --restart unless-stopped \
+  --env-file /secure/path/bot.env \
+  -v platform-bot-data:/app/data \
+  platform-telegram-bot
 ```
 
-## Limitations
+لا تضع ملف البيئة داخل Git ولا تشارك سجل الحاوية الذي قد يتضمن بيانات حساسة.
 
-- The hourly interval is approximate; host sleep, restarts, rate limits, or network failures can delay a report.
-- The report describes GitHub activity; it cannot see work outside connected repositories or prove that a feature is deployed or earning revenue.
-- It does not merge PRs, deploy software, or transfer money.
-- This repository folder is implementation code, not a live bot. It becomes operational only after secure configuration and deployment.
-- OpenAI API calls are separate from ChatGPT Plus/Free access and require an API key and separate billing.
+## الإعداد
+
+انسخ `.env.example` إلى مخزن أسرار المضيف واضبط:
+- `TELEGRAM_BOT_TOKEN`
+- `ALLOWED_TELEGRAM_USER_IDS` و`SALES_ADMIN_USER_IDS`
+- `SALES_DB_PATH` أو اترك القيمة الافتراضية داخل الحاوية.
+- عناوين الاستلام اختيارية وتُقرأ من البيئة فقط؛ لا توجد عناوين افتراضية في المصدر.
+- مزود الذكاء الاصطناعي اختياري. إذا لم يكن مضبوطاً، لا يتوفر الرد الذكي، بينما تبقى الأدوات المحلية العاملة متاحة.
+
+## حدود التشغيل
+
+- الطلبات محفوظة في SQLite، مع سجل مهام واختيارات خدمات محفوظة بعد إعادة التشغيل.
+- بيانات الطلبات والإدارة تتطلب محادثة خاصة؛ تتم رفض إجراءات المجموعات.
+- لا يوجد مزود دفع أو تحقق بلوكشين متصل. يجب التحقق من التحويل خارج البوت قبل `/sales_paid`.
+- نجاح تنفيذ أداة محلية لا يعني تحصيل مبلغ أو إتمام طلب تجاري.
+- اختبر البوت بحساب عميل منفصل بعد ضبط الأسرار قبل فتحه للجمهور.

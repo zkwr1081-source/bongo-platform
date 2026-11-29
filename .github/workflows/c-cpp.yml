@@ -26,6 +26,8 @@ jobs:
       - name: Install runtime and test dependencies
         run: python -m pip install --upgrade pip && python -m pip install -r requirements.txt pytest
       - name: Compile Python modules
-        run: python -m compileall -q bongo tests
-      - name: Run test suite
-        run: python -m pytest -q
+        run: python -m compileall -q bongo tests ops-telegram-bot nexora_agents.py nexora_model_adapter.py
+      - name: Run complete test suite
+        run: python -m pytest -q tests bongo/tests
+      - name: Build Telegram bot container
+        run: docker build -f ops-telegram-bot/Dockerfile -t platform-telegram-bot:ci .

@@ -1,37 +1,41 @@
-"""Customer-facing service catalogue. Prices are quoted after scope review."""
-
+"""Customer-facing catalog. Each offer maps to an implemented platform operation."""
 from __future__ import annotations
 
 SERVICES: tuple[dict[str, str], ...] = (
     {
-        "service_id": "arabic-transcription",
-        "name": "تفريغ الصوت العربي",
-        "description": "تحويل التسجيلات العربية إلى نص منسق ومراجع.",
-        "delivery": "ملف DOCX أو TXT بحسب الاتفاق.",
+        "service_id": "arabic-text-cleanup",
+        "name": "تنظيف النص العربي",
+        "description": "إزالة التشكيل والتطويل وتوحيد صيغ الألف والياء.",
+        "delivery": "نص منسق وجاهز للنسخ.",
+        "engine_service": "text.normalize_arabic",
     },
     {
-        "service_id": "documents",
-        "name": "تنسيق وتحويل المستندات",
-        "description": "تحويل PDF وWord، تنسيق الصفحات والجداول وتجهيز الملفات.",
-        "delivery": "ملف نهائي قابل للتنزيل.",
+        "service_id": "text-statistics",
+        "name": "إحصاء النص والكلمات",
+        "description": "حساب الكلمات والمحارف والأسطر بدقة.",
+        "delivery": "تقرير إحصائي مختصر.",
+        "engine_service": "text.word_count",
     },
     {
-        "service_id": "spreadsheets",
-        "name": "Excel وCSV والتقارير",
-        "description": "تنظيف البيانات، تنظيم الجداول، إعداد تقارير ولوحات متابعة.",
-        "delivery": "ملف Excel أو CSV أو تقرير PDF.",
+        "service_id": "json-validation",
+        "name": "فحص ملفات JSON",
+        "description": "التحقق من صحة JSON ونوع البنية ومفاتيح المستوى الأعلى.",
+        "delivery": "نتيجة تحقق مع موضع الخطأ عند وجوده.",
+        "engine_service": "data.json_validate",
     },
     {
-        "service_id": "telegram-automation",
-        "name": "بوتات تيليغرام والأتمتة",
-        "description": "بناء بوت استقبال طلبات، قوائم خدمات، تنبيهات وسير عمل.",
-        "delivery": "بوت مضبوط مع تعليمات التشغيل والتسليم.",
+        "service_id": "csv-profile",
+        "name": "تحليل جداول CSV",
+        "description": "إحصاء الصفوف والأعمدة واكتشاف الصفوف غير المتوافقة والخلايا الفارغة.",
+        "delivery": "تقرير بنية الجدول وجودة البيانات.",
+        "engine_service": "data.csv_profile",
     },
     {
-        "service_id": "business-dashboard",
-        "name": "لوحات إدارة ومتابعة الأعمال",
-        "description": "لوحات متابعة العملاء والطلبات والمبيعات والمؤشرات.",
-        "delivery": "لوحة ويب أو تقرير بحسب نطاق العمل.",
+        "service_id": "email-extraction",
+        "name": "استخراج عناوين البريد",
+        "description": "استخراج عناوين البريد الإلكتروني المميزة من نص.",
+        "delivery": "قائمة عناوين فريدة.",
+        "engine_service": "text.extract_emails",
     },
 )
 

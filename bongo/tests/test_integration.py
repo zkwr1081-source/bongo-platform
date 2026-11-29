@@ -1,30 +1,28 @@
 from bongo import create_runtime
 
+
 def test_integration_exists():
-    runtime = create_runtime(1000)
+    runtime = create_runtime()
     assert runtime.integration is not None
 
+
 def test_every_service_has_capability():
-    runtime = create_runtime(1000)
-
+    runtime = create_runtime()
     for service in runtime.registry.list():
-        capabilities = runtime.integration.capabilities.get(service.name)
-        assert capabilities
+        assert runtime.integration.capabilities.get(service.name)
 
-def test_discovery():
-    runtime = create_runtime(1000)
 
-    results = runtime.integration.find("translation")
+def test_discovery_finds_implemented_csv_service():
+    runtime = create_runtime()
+    results = runtime.integration.find("csv")
+    assert any(item["service"] == "data.csv_profile" for item in results)
 
-    assert results
-    assert any("translation" in x["service"] for x in results)
 
-def test_integrated_execution():
-    runtime = create_runtime(1000)
-
+def test_integrated_execution_runs_real_handler():
+    runtime = create_runtime()
     result = runtime.integration.execute(
-        "ai.service_0001",
-        source="integration-test"
+        "text.normalize_arabic",
+        text="إِختبارـ",
     )
-
     assert result["ok"] is True
+    assert result["text"] == "اختبار"
