@@ -15,6 +15,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import aiohttp
+from sales import handle_sales_update
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 log = logging.getLogger("portfolio-newsletter")
@@ -148,6 +149,8 @@ async def send_message(session: aiohttp.ClientSession, chat_id: int, text: str) 
 
 
 async def handle_update(session: aiohttp.ClientSession, update: dict[str, Any]) -> None:
+    if await handle_sales_update(session, update, ALLOWED_USERS, send_message):
+        return
     message = update.get("message") or update.get("edited_message")
     if not message or not message.get("text"):
         return
@@ -161,11 +164,13 @@ async def handle_update(session: aiohttp.ClientSession, update: dict[str, Any]) 
         return
     if command in ("/start", "/help"):
         await send_message(session, chat,
-            "مرحبًا! أنا نشرة متابعة مشاريع GitHub الخاصة.\n"
-            "/now — تقرير فوري عن آخر 24 ساعة وطلبات الدمج المفتوحة\n"
-            "/projects — المستودعات التي أتابعها\n"
-            "/ideas — أفكار تطوير مستقبلية، مبنية على حالة المستودعات\n"
-            "أرسل نشرة تلقائية كل ساعة ما دام عامل التشغيل يعمل.")
+            "مرحبًا! أنا بوت متابعة المشاريع وطلبات الخدمات.\n"
+            "/now — تقرير فوري عن نشاط GitHub\n"
+            "/projects — المستودعات المتابعة\n"
+            "/ideas — أولويات التطوير\n"
+            "/services — عرض الخدمات وطلب عرض سعر\n"
+            "/myorders — متابعة طلباتك\n"
+            "يستقبل البوت طلبات الخدمات من المستخدمين، وتدير الإدارة عروض الأسعار والتحقق من الدفع والتسليم.")
     elif command == "/projects":
         await send_message(session, chat, "المستودعات المتابعة:\n" + "\n".join(f"• https://github.com/{repo}" for repo in REPOS))
     elif command in ("/now", "/ideas"):
