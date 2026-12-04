@@ -25,10 +25,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -87,7 +87,7 @@ jobs:
 
       - name: Publish execution result
         if: always()
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           COMMAND_RESULT: ${{ steps.execute.outputs.result }}
         with:
